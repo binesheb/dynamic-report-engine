@@ -94,3 +94,5 @@ Do not use real employee/customer data, production credentials, or public networ
 - This reduces direct network exposure but does not add authentication/RBAC or database-enforced read-only execution.
 - The P0 blocker remains OPEN: https://github.com/binesheb/dynamic-report-engine/issues/12
 - Status: FIXED—UNVERIFIED until Compose configuration and external reachability are tested.
+
+- Added CI verification that the ReportForge API host binding remains loopback-only. Awaiting CI execution.
