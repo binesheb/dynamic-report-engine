@@ -1,6 +1,6 @@
 # dynamic-report-engine — Implementation Roadmap
 
-**Canonical roadmap** · 2026-12-14 · **NOT ASSESSED**
+**Canonical roadmap** · 2026-12-14 · **IN PROGRESS — P0 security blocker identified**
 
 Repository: `binesheb/dynamic-report-engine`. Establish scope, users, platforms, data classification, interfaces, integrations and lifecycle from committed evidence. Do not infer missing requirements or claim untested controls.
 
@@ -76,3 +76,13 @@ Documentation-only changes may proceed. Production, credentials, personal data, 
 | Date | Result |
 |---|---|
 | 2026-12-14 | Baseline created; project-specific state NOT ASSESSED pending evidence-based audit |
+
+
+## Evidence-based security findings — 2026-12-14
+
+| ID | Severity | Finding | Evidence | Status | Tracking |
+|---|---|---|---|---|---|
+| REPORTFORGE-SEC-001 | P0 | Unauthenticated report/query management and predictable encryption key | backend/main.py exposes connection/report/query CRUD and execution without auth; deterministic Fernet fallback key; regex-only read-only SQL filter; docker-compose publishes 8000 on host interfaces. | OPEN — no fix claimed | https://github.com/binesheb/dynamic-report-engine/issues/12 |
+
+### Required release gate
+Do not use real employee/customer data, production credentials, or public network exposure until this finding is remediated and verified with negative tests, network checks, and CI evidence. See the linked issue for required remediation and acceptance criteria.
