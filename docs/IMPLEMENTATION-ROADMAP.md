@@ -86,3 +86,13 @@ Documentation-only changes may proceed. Production, credentials, personal data, 
 
 ### Required release gate
 Do not use real employee/customer data, production credentials, or public network exposure until this finding is remediated and verified with negative tests, network checks, and CI evidence. See the linked issue for required remediation and acceptance criteria.
+
+
+## Network containment mitigation in review branch
+
+- `docker-compose.yml` now binds the host API port to `127.0.0.1` by default.
+- This reduces direct network exposure but does not add authentication/RBAC or database-enforced read-only execution.
+- The P0 blocker remains OPEN: https://github.com/binesheb/dynamic-report-engine/issues/12
+- Status: FIXED—UNVERIFIED until Compose configuration and external reachability are tested.
+
+- Added CI verification that the ReportForge API host binding remains loopback-only. Awaiting CI execution.

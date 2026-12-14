@@ -1,0 +1,29 @@
+name: Security configuration checks
+
+on:
+  pull_request:
+  push:
+    branches: [main, "security/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  compose-boundary:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Validate API host binding
+        run: |
+          docker compose config --format json > compose.json
+          python - <<'PY'
+          import json
+          with open("compose.json", encoding="utf-8") as stream:
+              config = json.load(stream)
+          ports = config["services"]["reportforge"].get("ports", [])
+          assert len(ports) == 1, "Expected exactly one API port mapping"
+          assert ports[0].get("host_ip") == "127.0.0.1", "ReportForge API must bind only to loopback"
+          assert str(ports[0].get("published")) == "8000", "Default host port must remain 8000"
+          print("PASS: ReportForge API is loopback-only by default")
+          PY
