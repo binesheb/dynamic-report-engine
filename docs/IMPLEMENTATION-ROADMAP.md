@@ -125,3 +125,58 @@ Required verification before any production use:
 ### Review limitations
 
 No tests, builds, SCA, secret scanning, container scanning, runtime requests, database connections, penetration tests, backup restores or production host checks were performed in this cycle. No fix is claimed. ASVS 5.0.0 Level 2 is the provisional verification target for this web/API service, subject to threat-model confirmation. Relevant mappings include NIST SSDF PO.3/PW.5/RV.1, OWASP ASVS 5.0 access control, authentication, cryptography, validation and error handling requirements, CWE-306/321/798/862/89/209, and applicable SLSA/OpenSSF/CIS controls. Mapping is a work plan, not a compliance assertion.
+
+
+## Evidence refresh — 2026-12-16 02:24 IST
+
+### Inventory and review scope
+
+The connected-account inventory returned 55 repositories in one page: 43 public and 12 private; none of the returned repositories reported archived status. Code-search indexing was unavailable for all 55. The complete recursive tree for this repository was retrieved with `truncated=false`; it contains the application backend/frontend, Docker files, CI, dependency manifest, update instructions and this canonical roadmap. The only dependency manifest identified in the tree is `backend/requirements.txt`; no test directory or test files were present in the retrieved tree. No separate PRD, architecture/ADR, SECURITY policy, migration suite, lockfile, SBOM or operations/backup runbook was identified in the retrieved tree.
+
+Reviewed this cycle: `README.md`, `backend/main.py`, `backend/requirements.txt`, `frontend/app.js`, `Dockerfile`, `docker-compose.yml`, `.github/workflows/ci.yml`, `UPDATE.md`, this roadmap, and existing GitHub issue #12. The open issue #12 and `REPORTFORGE-SEC-001` remain OPEN; no remediation was observed in the current source.
+
+### New finding
+
+| ID | Severity / confidence | Evidence | Impact / affected assets | Status |
+|---|---|---|---|---|
+| REPORTFORGE-SEC-002 | Medium / High | `backend/main.py:50` sets the SQL Server ODBC connection option `TrustServerCertificate=yes`. | The SQL Server client does not validate the server certificate chain/identity for this connection. A network attacker able to intercept the database connection could impersonate the server and potentially observe or alter traffic, including queries and returned business data. Affected assets: SQL Server connection credentials, query confidentiality/integrity, and report data. | OPEN |
+
+**Remediation:** Remove the certificate-validation bypass. Configure SQL Server with a trusted certificate whose subject/SAN matches the configured server name; install the issuing CA in the runtime trust store; keep encryption enabled and validate the certificate. Do not replace validation with an unverified self-signed certificate or a global trust-all setting. Document a controlled certificate renewal process.
+
+**Verification criteria:** (1) A connection to a SQL Server endpoint with a valid trusted certificate and matching hostname succeeds. (2) An untrusted, expired, revoked where revocation checking is configured, or hostname-mismatched certificate fails closed. (3) A TLS inspection/connection test confirms certificate validation is enabled. (4) CI or an integration test covers the connection configuration without requiring production credentials. Record test output, reviewer and date before changing status to VERIFIED.
+
+**Residual risk:** Until fixed and tested, confidentiality and integrity of SQL Server traffic are not assured against an active network attacker. Confidence is high for the configuration evidence; exploitability depends on network position and actual SQL Server connection use.
+
+### Reconfirmed existing P0
+
+`REPORTFORGE-SEC-001` remains **OPEN — Critical / P0** and is tracked in [issue #12](https://github.com/binesheb/dynamic-report-engine/issues/12). Current source still contains the deterministic Fernet fallback at `backend/main.py:11-14`, unauthenticated management/query routes, regex/keyword SQL screening at `backend/main.py:41-43`, and exception text returned to clients (for example `backend/main.py:73-80`). The Compose file still publishes `8000:8000` without an explicit loopback bind. No source fix or acceptance-test evidence was found.
+
+### Quality, deployment and documentation gaps
+
+- `.github/workflows/ci.yml` has good existing controls: `contents: read`, and checkout/setup-python actions pinned to full commit SHAs. It currently installs dependencies, runs `pip check` and compiles Python; no automated tests, SAST, SCA, secret scan, license review, SBOM or provenance generation is evidenced.
+- `backend/requirements.txt` pins direct package versions, but no lockfile or generated dependency inventory was found. Transitive reproducibility and license inventory are therefore NOT ASSESSED.
+- `Dockerfile` uses the mutable `python:3.12-slim` tag, does not declare a non-root user, and does not set a read-only filesystem policy. Compose persists `./data` and has no explicit loopback host binding.
+- `UPDATE.md` provides manual commit-based rollback instructions, but does not establish a pre-update backup/restore gate or migration rollback. Existing data in `./data` requires a tested backup and restoration process.
+- The API has no explicit statement timeout for the external SQL execution path in the inspected code. Result retrieval uses `fetchmany(1000)`, which limits row count but does not establish a response-byte ceiling. Treat query execution time/bytes and inbound request-size limits as NOT ASSESSED until bounded and tested.
+
+### Updated release gates and priorities
+
+1. **P0 / REPORTFORGE-SEC-001:** Complete authentication, deny-by-default authorization, high-entropy encryption-key provisioning, database-enforced read-only identities, dialect-aware single-statement validation, query time/row/byte limits, safe error responses and loopback/private ingress. Keep production credentials and customer/employee data out until all issue #12 acceptance criteria pass.
+2. **P1 / REPORTFORGE-SEC-002:** Restore SQL Server certificate-chain and hostname validation; pass positive and negative TLS tests.
+3. **P1:** Add unit, integration and negative authorization/query tests; static analysis, SCA, secret and license scans; SBOM and provenance where feasible.
+4. **P1:** Pin the container base image by digest through a controlled update process; run as non-root and apply least-privilege filesystem/network settings.
+5. **P1:** Establish and rehearse backup/restore for `./data` and a documented deployment rollback including data compatibility.
+6. **P2:** Add explicit request-size, query-timeout and response-byte limits; verify resource-exhaustion behavior.
+
+### Standards mapping
+
+- NIST SSDF SP 800-218 v1.1 (final): PO.3, PO.5, PW.4, PW.5, PW.7, RV.1 and RV.2 as applicable. SP 800-218 Rev. 1 / SSDF 1.2 is still listed by NIST as an initial public draft (17 December 2025), not a final replacement.
+- OWASP ASVS 5.0.0 Level 2 remains the provisional web/API target, subject to threat-model confirmation; apply relevant authentication, access-control, cryptography, validation, error-handling and data-protection requirements.
+- CWE mappings: existing finding #12 includes CWE-306, CWE-321, CWE-798, CWE-862, CWE-89 and CWE-209. New `REPORTFORGE-SEC-002` maps to CWE-295 (improper certificate validation).
+- SLSA/OpenSSF: improve reproducible builds, dependency provenance, SBOM and release attestations. CIS Docker Benchmark and applicable Python/container vendor guidance apply to deployment hardening.
+
+These mappings are prioritization aids, not certification or a compliance assertion.
+
+### Verification boundary
+
+Repository metadata, recursive tree and listed text files were retrieved. No application build, unit/integration test, SCA, secret/license scan, container scan, runtime request, external database connection, TLS interception test, penetration test, backup restoration or production host/firewall inspection was performed. No code, credentials, database, deployment or infrastructure configuration was changed. No finding is marked VERIFIED. Reviewer: automated repository reassessment; independent human review and execution evidence remain outstanding.
