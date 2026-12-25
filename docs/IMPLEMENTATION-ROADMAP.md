@@ -187,3 +187,5 @@ Repository metadata, recursive tree and listed text files were retrieved. No app
 DEPLOY-CONFIG-001: Compose previously did not pass documented REPORTFORGE_SECRET_KEY to container. Compose now requires and passes original persistent Fernet key; README distinguishes first install from existing-key recovery. Static/YAML validation only; migration/restore and startup using fixtures OPEN.
 
 Status: FIXED—UNVERIFIED for runtime/code items until the acceptance tests pass; documentation changes and static checks only verified. Reviewer: automated maintenance. No production execution or destructive operations.
+
+Verification evidence, 2026-12-25, code revision `dbd090dcef096619f4fcc9f4190d034618c77406`: Exact-code [CI #39](https://github.com/binesheb/dynamic-report-engine/actions/runs/51782601127) PASS (dependency installation/consistency and compile checks); Compose YAML parsed locally. Actual Compose launch with original persistent Fernet key and existing encrypted data remains pending.
