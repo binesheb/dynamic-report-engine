@@ -180,3 +180,10 @@ These mappings are prioritization aids, not certification or a compliance assert
 ### Verification boundary
 
 Repository metadata, recursive tree and listed text files were retrieved. No application build, unit/integration test, SCA, secret/license scan, container scan, runtime request, external database connection, TLS interception test, penetration test, backup restoration or production host/firewall inspection was performed. No code, credentials, database, deployment or infrastructure configuration was changed. No finding is marked VERIFIED. Reviewer: automated repository reassessment; independent human review and execution evidence remain outstanding.
+
+
+## Deployment lifecycle review — 2026-12-25
+
+DEPLOY-CONFIG-001: Compose previously did not pass documented REPORTFORGE_SECRET_KEY to container. Compose now requires and passes original persistent Fernet key; README distinguishes first install from existing-key recovery. Static/YAML validation only; migration/restore and startup using fixtures OPEN.
+
+Status: FIXED—UNVERIFIED for runtime/code items until the acceptance tests pass; documentation changes and static checks only verified. Reviewer: automated maintenance. No production execution or destructive operations.

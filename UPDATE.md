@@ -13,7 +13,7 @@ docker compose build --pull
 docker compose up -d --wait
 ```
 
-Before updating, make sure `git status --short` is empty. `git pull --ff-only` refuses history rewrites or merge commits, and `docker compose up -d --wait` verifies that Compose can bring the stack up before the update is accepted.
+Before updating, stop and make an application-consistent backup of the persistent `data/` directory and secure existing key. Ensure `REPORTFORGE_SECRET_KEY` is set to the same original Fernet key (not a newly generated one). Before updating, make sure `git status --short` is empty. `git pull --ff-only` refuses history rewrites or merge commits, and `docker compose up -d --wait` verifies that Compose can bring the stack up before the update is accepted.
 
 ## Rollback
 

@@ -14,7 +14,11 @@ A fully dynamic, database-driven SQL reporting platform.
 
 ## Start
 
+For a fresh installation only, create and securely store a valid Fernet key (32 random bytes encoded with URL-safe Base64). For an existing deployment reuse the original key, never regenerate it.
+
 ```bash
+# New deployment only; save this value securely outside Git and reuse on every start.
+export REPORTFORGE_SECRET_KEY="$(python3 -c 'import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())')"
 docker compose up --build
 ```
 
@@ -22,6 +26,6 @@ Open `http://localhost:8000`.
 
 ## Production security
 
-Set a strong, persistent `REPORTFORGE_SECRET_KEY` in the deployment environment before storing external database credentials. If it is not set, the application falls back to a development key; that fallback must not be used for production data.
+Set a strong, persistent `REPORTFORGE_SECRET_KEY` in the deployment environment before storing external database credentials. Compose requires this key and passes it to the container. Do not rely on the development fallback, or rotate an existing key without a migration and tested backup.
 
 For the controlled manual update and rollback procedure, see `UPDATE.md`. Unattended updates are intentionally not enabled while the application is still maturing its release and rollback channel.
