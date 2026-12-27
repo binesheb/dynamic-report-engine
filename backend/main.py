@@ -10,7 +10,7 @@ APP_VERSION="1.1.0"
 DB="data/reportforge.db";os.makedirs("data",exist_ok=True)
 KEY=os.getenv("REPORTFORGE_SECRET_KEY")
 if not KEY:
- KEY=base64.urlsafe_b64encode(b"reportforge-development-secret-key-32").decode()
+ raise RuntimeError("REPORTFORGE_SECRET_KEY must be configured with the persistent Fernet key.")
 FERNET=Fernet(KEY.encode())
 
 def db():
