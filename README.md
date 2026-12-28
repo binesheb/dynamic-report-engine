@@ -29,3 +29,6 @@ Open `http://localhost:8000`.
 Set a strong, persistent `REPORTFORGE_SECRET_KEY` in the deployment environment before storing external database credentials. Compose requires this key and passes it to the container. Do not rely on the development fallback, or rotate an existing key without a migration and tested backup.
 
 For the controlled manual update and rollback procedure, see `UPDATE.md`. Unattended updates are intentionally not enabled while the application is still maturing its release and rollback channel.
+
+
+External database connection tests and report execution return generic failure messages rather than raw driver details; they dispose their temporary SQLAlchemy engines on success and failure. This is only one security control. Do not expose this early-stage service publicly or use production database identities until the authentication, database-enforced read-only and TLS gates in [the implementation roadmap](docs/IMPLEMENTATION-ROADMAP.md) are satisfied.

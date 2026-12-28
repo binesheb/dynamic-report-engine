@@ -189,3 +189,8 @@ DEPLOY-CONFIG-001: Compose previously did not pass documented REPORTFORGE_SECRET
 Status: FIXED—UNVERIFIED for runtime/code items until the acceptance tests pass; documentation changes and static checks only verified. Reviewer: automated maintenance. No production execution or destructive operations.
 
 Verification evidence, 2026-12-25, code revision `dbd090dcef096619f4fcc9f4190d034618c77406`: Exact-code [CI #39](https://github.com/binesheb/dynamic-report-engine/actions/runs/51782601127) PASS (dependency installation/consistency and compile checks); Compose YAML parsed locally. Actual Compose launch with original persistent Fernet key and existing encrypted data remains pending.
+
+
+### 2026-12-28 — REPORTFORGE-SEC-001 partial remediation
+
+External database connection-test and query-execution error paths previously returned raw driver exceptions and skipped explicit engine disposal on failure. The patch returns generic HTTP 400 messages and disposes a created temporary engine in a finally block. Added mocked unit tests for connection/query success, query/connection failure, engine creation failure, row limits and exception detail suppression; CI now runs these tests in addition to syntax/dependency checks. No production database, network or deployment configuration, schema, credentials or query authorization was changed. Authentication/RBAC, database-enforced read-only roles, SQL validation, TLS and operational acceptance are still OPEN; this is not closure of issue #12.

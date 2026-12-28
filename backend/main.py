@@ -72,12 +72,16 @@ def addconnection(x:Connection):
  enc=FERNET.encrypt(x.password.encode()).decode();c=db();c.execute("INSERT INTO connections(name,db_type,host,port,database_name,username,password_enc,options) VALUES(?,?,?,?,?,?,?,?)",(x.name,x.db_type,x.host,x.port,x.database_name,x.username,enc,json.dumps(x.options)));c.commit();return {"ok":True}
 @app.post("/api/connections/test")
 def testconnection(x:Connection):
+ eng=None
  try:
   temp={"db_type":x.db_type,"host":x.host,"port":x.port,"database_name":x.database_name,"username":x.username,"password_enc":FERNET.encrypt(x.password.encode()).decode()}
   eng=create_engine(connection_url(temp),connect_args={"connect_timeout":5} if x.db_type=="mysql" else {})
   with eng.connect() as con:con.execute(text("SELECT 1"))
-  eng.dispose();return {"ok":True,"message":"Connection successful"}
- except Exception as e:raise HTTPException(400,str(e))
+  return {"ok":True,"message":"Connection successful"}
+ except Exception:
+  raise HTTPException(400,"Database connection test failed. Check the connection settings.") from None
+ finally:
+  if eng is not None:eng.dispose()
 @app.delete("/api/connections/{i}")
 def deleteconnection(i:int):
  c=db();c.execute("DELETE FROM connections WHERE id=?",(i,));c.commit();return {"ok":True}
@@ -108,12 +112,16 @@ def execute(sql,connection_id=None):
   c=db();cur=c.execute(sql);rows=[dict(z) for z in cur.fetchmany(1000)];return {"columns":[z[0] for z in cur.description or []],"rows":rows}
  c=db();r=c.execute("SELECT * FROM connections WHERE id=? AND active=1",(connection_id,)).fetchone()
  if not r:raise HTTPException(400,"Database connection unavailable")
+ eng=None
  try:
   eng=create_engine(connection_url(r),pool_pre_ping=True)
   with eng.connect() as con:
    res=con.execute(text(sql));cols=list(res.keys());rows=[dict(zip(cols,row)) for row in res.fetchmany(1000)]
-  eng.dispose();return {"columns":cols,"rows":rows}
- except Exception as e:raise HTTPException(400,str(e))
+  return {"columns":cols,"rows":rows}
+ except Exception:
+  raise HTTPException(400,"Database query failed. Check the query and connection settings.") from None
+ finally:
+  if eng is not None:eng.dispose()
 
 @app.post("/api/query/test")
 def test(x:dict):return execute(x.get("sql_query",""),x.get("connection_id"))
