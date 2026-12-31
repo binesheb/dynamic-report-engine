@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from sqlalchemy import create_engine,text
 from sqlalchemy.engine import URL
 from cryptography.fernet import Fernet
-import sqlite3,re,os,json,urllib.request,base64
+import sqlite3,re,os,json,urllib.request,urllib.error,base64
 
 APP_VERSION="1.1.0"
 DB="data/reportforge.db";os.makedirs("data",exist_ok=True)
@@ -130,14 +130,27 @@ def run(i:int):
  r=report(i);return execute(r["sql_query"],r.get("connection_id"))
 
 def version_key(version):
- normalized=version.strip().lstrip("v")
- if not re.fullmatch(r"\d+(?:\.\d+){0,2}",normalized):
-  return None
- return tuple(int(part) for part in normalized.split("."))
+ if not isinstance(version,str):return None
+ normalized=version.strip().removeprefix("v")
+ if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){0,2}",normalized):return None
+ try:parts=tuple(int(part) for part in normalized.split("."))
+ except ValueError:return None
+ return parts+(0,)*(3-len(parts))
 
 @app.get("/api/system/updates/check")
 def update():
+ unknown={"current":APP_VERSION,"latest":None,"available":False,"status":"unavailable"}
  try:
-  u=urllib.request.Request("https://api.github.com/repos/binesheb/dynamic-report-engine/releases/latest",headers={"User-Agent":"ReportForge"});d=json.loads(urllib.request.urlopen(u,timeout=4).read());v=d.get("tag_name",f"v{APP_VERSION}").lstrip("v");current_key=version_key(APP_VERSION);latest_key=version_key(v);available=(latest_key>current_key) if current_key is not None and latest_key is not None else v!=APP_VERSION;return {"current":APP_VERSION,"latest":v,"available":available}
- except:return {"current":APP_VERSION,"latest":APP_VERSION,"available":False}
+  u=urllib.request.Request("https://api.github.com/repos/binesheb/dynamic-report-engine/releases/latest",headers={"User-Agent":"ReportForge"})
+  with urllib.request.urlopen(u,timeout=4) as response:d=json.loads(response.read())
+ except urllib.error.HTTPError as exc:
+  if exc.fp is not None:exc.close()
+  return {**unknown,"status":"no_release"} if exc.code==404 else unknown
+ except (OSError,ValueError,TypeError):return unknown
+ if not isinstance(d,dict) or d.get("draft") or d.get("prerelease"):return unknown
+ tag=d.get("tag_name")
+ current_key=version_key(APP_VERSION);latest_key=version_key(tag)
+ if current_key is None or latest_key is None:return unknown
+ v=tag.strip().removeprefix("v");available=latest_key>current_key
+ return {"current":APP_VERSION,"latest":v,"available":available,"status":"available" if available else "no_newer_release"}
 app.mount("/",StaticFiles(directory="frontend",html=True),name="frontend")
