@@ -5,6 +5,7 @@ from sqlalchemy import create_engine,text
 from sqlalchemy.engine import URL
 from cryptography.fernet import Fernet
 import sqlite3,re,os,json,urllib.request,urllib.error,base64
+from contextlib import closing
 
 APP_VERSION="1.1.0"
 DB="data/reportforge.db";os.makedirs("data",exist_ok=True)
@@ -109,7 +110,12 @@ def edit(i:int,r:Report):
 def execute(sql,connection_id=None):
  if not safe(sql):raise HTTPException(400,"Only read-only SELECT/WITH queries are allowed")
  if not connection_id:
-  c=db();cur=c.execute(sql);rows=[dict(z) for z in cur.fetchmany(1000)];return {"columns":[z[0] for z in cur.description or []],"rows":rows}
+  try:
+   with closing(db()) as c:
+    cur=c.execute(sql);rows=[dict(z) for z in cur.fetchmany(1000)]
+    return {"columns":[z[0] for z in cur.description or []],"rows":rows}
+  except sqlite3.Error:
+   raise HTTPException(400,"Database query failed. Check the query settings.") from None
  c=db();r=c.execute("SELECT * FROM connections WHERE id=? AND active=1",(connection_id,)).fetchone()
  if not r:raise HTTPException(400,"Database connection unavailable")
  eng=None

@@ -2,6 +2,7 @@
 import importlib
 import os
 import tempfile
+import sqlite3
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -79,5 +80,33 @@ class ExternalDatabaseErrors(unittest.TestCase):
         with patch.object(self.module, "create_engine", side_effect=RuntimeError(self.injected)):
             with self.assertRaises(HTTPException) as caught:
                 self.module.testconnection(self.config)
+        self.assertEqual(caught.exception.status_code, 400)
+        self.assertNotIn(self.injected, caught.exception.detail)
+
+    def test_local_query_success_closes_connection(self):
+        fake_db = MagicMock()
+        result = fake_db.execute.return_value
+        result.fetchmany.return_value = [{"value": 1}]
+        result.description = [("value",)]
+        with patch.object(self.module, "db", return_value=fake_db):
+            self.assertEqual(self.module.execute("SELECT 1"),
+                             {"columns": ["value"], "rows": [{"value": 1}]})
+        result.fetchmany.assert_called_once_with(1000)
+        fake_db.close.assert_called_once()
+
+    def test_local_query_failure_is_generic_and_closes_connection(self):
+        fake_db = MagicMock()
+        fake_db.execute.side_effect = sqlite3.OperationalError(self.injected)
+        with patch.object(self.module, "db", return_value=fake_db):
+            with self.assertRaises(HTTPException) as caught:
+                self.module.execute("SELECT 1")
+        self.assertEqual(caught.exception.status_code, 400)
+        self.assertNotIn(self.injected, caught.exception.detail)
+        fake_db.close.assert_called_once()
+
+    def test_local_database_open_failure_is_generic(self):
+        with patch.object(self.module, "db", side_effect=sqlite3.OperationalError(self.injected)):
+            with self.assertRaises(HTTPException) as caught:
+                self.module.execute("SELECT 1")
         self.assertEqual(caught.exception.status_code, 400)
         self.assertNotIn(self.injected, caught.exception.detail)
